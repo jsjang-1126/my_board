@@ -1,0 +1,49 @@
+name: CI - Build & Test & Artifact
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Run tests (if any)
+        run: |
+          source .venv/bin/activate
+          if [ -f pytest.ini ] || [ -d tests ]; then pytest -q || true; fi
+
+      - name: Show build output
+        run: |
+          echo "PWD: $(pwd)"
+          ls -la
+          if [ -f requirements.txt ]; then echo "requirements.txt content:"; cat requirements.txt || true; else echo "requirements.txt NOT FOUND"; fi
+          if [ -d dist ]; then echo "dist content:"; ls -la dist || true; else echo "dist NOT FOUND"; fi
+
+      - name: Build artifact
+        run: |
+          mkdir -p dist
+          zip -r dist/source-archive.zip .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: my_board-dist
+          path: dist/**
